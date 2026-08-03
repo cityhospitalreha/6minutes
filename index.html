@@ -57,10 +57,13 @@
     .borg-open-label{font-size:16px;}
     .borg-open-value{font-size:40px;}
     .borg-open-btn{padding:20px 22px;}
-    .borg-overlay-inner{max-width:560px;padding:26px;}
-    .borg-overlay-title{font-size:18px;}
-    .borg-row{padding:18px 22px;}
+    .borg-overlay-inner{max-width:560px;padding:16px;}
+    .borg-overlay-title{font-size:17px;margin-bottom:6px;}
+    .borg-row{padding:7px 20px;}
+    .borg-row .num{font-size:28px;}
     .borg-row .label{font-size:15px;}
+    .borg-vertical{gap:4px;}
+    #borg-overlay-close{padding:12px;margin-top:8px !important;font-size:18px;}
     table{font-size:15px;}
     .wheel-picker{height:190px;}
     .wheel-item{height:54px;font-size:19px;}
@@ -197,6 +200,24 @@
     font-size:12px;font-weight:700;color:#9fb8c4;min-width:18px;text-align:center;
   }
   .progress-ticks span.passed{color:#fff;}
+  .progress-ticks span.pop{ animation: tickPop .55s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes tickPop{
+    0%{ transform:scale(1); }
+    35%{ transform:scale(1.7); color:#ffe9a8; }
+    100%{ transform:scale(1); }
+  }
+  .progress-fill.flash{ animation: fillFlash .55s ease; }
+  @keyframes fillFlash{
+    0%{ filter:brightness(1); }
+    45%{ filter:brightness(1.8); box-shadow:0 0 14px 2px rgba(255,255,255,.9); }
+    100%{ filter:brightness(1); }
+  }
+  .timer.pulse{ animation: timerPulse .45s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes timerPulse{
+    0%{ transform:scale(1); }
+    35%{ transform:scale(1.1); }
+    100%{ transform:scale(1); }
+  }
   .instruction{
     text-align:center;
     font-size:20px;
@@ -282,7 +303,7 @@
   .borg-overlay.show{opacity:1;pointer-events:auto;}
   .borg-overlay-inner{
     background:#fff;border-radius:20px;padding:18px;width:100%;max-width:420px;
-    max-height:85vh;overflow-y:auto;transform:scale(.7);
+    max-height:94vh;overflow-y:auto;transform:scale(.7);
     transition:transform .18s cubic-bezier(.34,1.56,.64,1);
   }
   .borg-overlay.show .borg-overlay-inner{transform:scale(1);}
@@ -293,7 +314,7 @@
     border:2px solid var(--line);border-radius:12px;background:#fff;
   }
   .borg-row:active{background:var(--accent-soft);border-color:var(--accent);}
-  .borg-row .num{font-weight:800;width:44px;text-align:center;color:var(--ink);}
+  .borg-row .num{font-weight:800;width:44px;text-align:center;color:var(--ink);font-size:24px;}
   .borg-row .label{font-size:13px;color:var(--sub);}
 
   .result-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
@@ -370,11 +391,6 @@
     </div>
   </div>
 
-  <button class="borg-open-btn" id="pre-borg-btn">
-    <span class="borg-open-label">検査前 修正Borgスケール</span>
-    <span class="borg-open-value">未入力</span>
-  </button>
-
   <button class="big-btn" id="start-test-btn">検査開始</button>
   <button class="big-btn secondary" id="goto-history-btn">記録一覧を見る</button>
 </div>
@@ -409,6 +425,7 @@
     <span class="borg-open-label">修正Borgスケール</span>
     <span class="borg-open-value">未入力</span>
   </button>
+  <div class="event-log" id="borg-log" style="margin:-8px 0 14px;padding:0 4px;"></div>
 
   <div class="test-actions">
     <button class="big-btn secondary" id="pause-btn" style="background:#fff;">一時停止</button>
@@ -428,6 +445,11 @@
       <div><label>端数距離 (m)</label><input type="number" id="post-remainder" value="0"></div>
     </div>
     <div class="result-row"><span>合計距離</span><span id="post-total-distance">0 m</span></div>
+  </div>
+
+  <div class="card" id="post-borg-history-card" style="display:none;">
+    <h2>検査中のBorg推移</h2>
+    <div id="post-borg-history"></div>
   </div>
 
   <div class="card">
@@ -468,6 +490,14 @@
         <span class="wheel-unit">%</span>
       </div>
     </div>
+  </div>
+
+  <div class="card">
+    <h2>検査前後の変化</h2>
+    <div class="result-row"><span>収縮期血圧</span><span id="diff-sbp">-</span></div>
+    <div class="result-row"><span>拡張期血圧</span><span id="diff-dbp">-</span></div>
+    <div class="result-row"><span>心拍数</span><span id="diff-hr">-</span></div>
+    <div class="result-row"><span>SpO2</span><span id="diff-spo2">-</span></div>
   </div>
 
   <button class="borg-open-btn" id="post-borg-btn">
