@@ -287,7 +287,7 @@
     border:2px solid var(--line);border-radius:12px;background:#fff;
   }
   .borg-row:active{background:var(--accent-soft);border-color:var(--accent);}
-  .borg-row .num{font-weight:800;width:44px;text-align:center;color:var(--ink);font-size:24px;}
+  .borg-row .num{font-weight:800;min-width:52px;text-align:center;color:var(--ink);font-size:24px;flex-shrink:0;}
   .borg-row .label{font-size:13px;color:var(--sub);}
 
   .result-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
@@ -321,7 +321,7 @@
     .borg-overlay-inner{max-width:560px;padding:12px;}
     .borg-overlay-title{font-size:17px;margin-bottom:4px;}
     .borg-row{padding:7px 20px;}
-    .borg-row .num{font-size:36px;}
+    .borg-row .num{font-size:36px;min-width:78px;}
     .borg-row .label{font-size:18px;}
     .borg-vertical{gap:3px;}
     #borg-overlay-close{padding:10px;margin-top:6px !important;font-size:18px;}
