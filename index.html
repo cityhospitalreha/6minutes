@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>歩行試験アプリ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b4965">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  @font-face{
+    font-family:'AppRounded';
+    src:url('fonts/MPLUSRounded1c-subset.woff2') format('woff2');
+    font-weight:normal;
+    font-display:swap;
+  }
+  :root{
+    --bg:#f4f7f8;
+    --panel:#ffffff;
+    --ink:#1c2b33;
+    --sub:#5b6b74;
+    --accent:#1b4965;
+    --accent-soft:#e3edf2;
+    --line:#d9e2e6;
+    --danger:#b3452c;
+    --ok:#2e6b4f;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'AppRounded',"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro",-apple-system,BlinkMacSystemFont,"Yu Gothic","Noto Sans CJK JP","Noto Sans JP",sans-serif;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  .screen{display:none;min-height:100vh;padding:20px;padding-bottom:60px;max-width:800px;margin:0 auto;}
+  .screen.active{display:block;}
+
+  /* --- iPad（幅700px以上）向けに拡大 --- */
+  @media (min-width:700px){
+    .screen{padding:36px 44px 70px;}
+    h1{font-size:32px;}
+    .sub{font-size:17px;}
+    .card{padding:24px;border-radius:18px;}
+    .card h2{font-size:18px;}
+    label{font-size:15px;}
+    input[type=number], textarea{font-size:20px;padding:16px;}
+    .choice-btn{font-size:19px;padding:20px 12px;}
+    .big-btn{font-size:23px;padding:24px;}
+    .instruction{font-size:26px;padding:22px;}
+    .lap-count{font-size:44px;}
+    .panel-title{font-size:15px;}
+    .panel-box .lap-tap-btn{font-size:22px;padding:26px 10px;}
+    .event-btn{font-size:19px;padding:20px 10px;}
+    .borg-open-label{font-size:16px;}
+    .borg-open-value{font-size:40px;}
+    .borg-open-btn{padding:20px 22px;}
+    .borg-overlay-inner{max-width:560px;padding:26px;}
+    .borg-overlay-title{font-size:18px;}
+    .borg-row{padding:18px 22px;}
+    .borg-row .label{font-size:15px;}
+    table{font-size:15px;}
+    .wheel-picker{height:190px;}
+    .wheel-item{height:54px;font-size:19px;}
+    .wheel-item.center{font-size:30px;}
+    .wheel-indicator{height:54px;}
+    .wheel-unit{font-size:14px;}
+  }
+
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:.02em;}
+  .sub{color:var(--sub);font-size:14px;margin:0 0 20px;}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:14px;
+  }
+  .card h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:600;letter-spacing:.03em;}
+
+  .row{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .row > *{flex:1;min-width:120px;}
+
+  /* --- 数値ホイールピッカー --- */
+  .vitals-row{display:flex;gap:14px;margin-bottom:16px;}
+  .vitals-row:last-child{margin-bottom:0;}
+  .wheel-field{flex:1;text-align:center;}
+  .wheel-field label{text-align:center;}
+  .wheel-box{position:relative;}
+  .wheel-picker{
+    height:154px;
+    overflow-y:scroll;
+    scroll-snap-type:y mandatory;
+    -webkit-overflow-scrolling:touch;
+    background:#fbfcfd;
+    border:1px solid var(--line);
+    border-radius:12px;
+    scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+    mask-image:linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+  }
+  .wheel-picker::-webkit-scrollbar{display:none;}
+  .wheel-item{
+    height:44px; scroll-snap-align:center;
+    display:flex;align-items:center;justify-content:center;
+    font-size:16px;color:var(--sub);font-variant-numeric:tabular-nums;
+  }
+  .wheel-item.spacer{visibility:hidden;}
+  .wheel-item.center{font-size:25px;font-weight:800;color:var(--accent);}
+  .wheel-indicator{
+    position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+    height:44px;border-top:2px solid var(--accent);border-bottom:2px solid var(--accent);
+    pointer-events:none;
+  }
+  .wheel-unit{display:block;font-size:12px;color:var(--sub);margin-top:4px;}
+
+  .choice-btn{
+    padding:14px 10px;
+    border:2px solid var(--line);
+    border-radius:10px;
+    background:#fff;
+    font-size:16px;
+    font-weight:600;
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .choice-btn.selected{
+    border-color:var(--accent);
+    background:var(--accent-soft);
+    color:var(--accent);
+  }
+
+  label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px;}
+  input[type=number]{
+    width:100%;
+    padding:12px;
+    font-size:18px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:#fbfcfd;
+  }
+  textarea{
+    width:100%;padding:12px;font-size:15px;border:1px solid var(--line);
+    border-radius:8px;background:#fbfcfd;min-height:60px;font-family:inherit;
+  }
+
+  .big-btn{
+    width:100%;
+    padding:18px;
+    font-size:19px;
+    font-weight:700;
+    border:none;
+    border-radius:12px;
+    background:var(--accent);
+    color:#fff;
+    cursor:pointer;
+    margin-top:6px;
+  }
+  .big-btn.secondary{background:#fff;color:var(--accent);border:2px solid var(--accent);}
+  .big-btn.danger{background:var(--danger);}
+  .big-btn:disabled{opacity:.4;}
+
+  nav.tabs{display:flex;gap:8px;margin-bottom:18px;}
+  nav.tabs button{
+    flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);
+    background:#fff;color:var(--sub);font-size:13px;font-weight:600;
+  }
+  nav.tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+
+  /* --- test screen --- */
+  #screen-test{background:var(--accent);color:#fff;}
+  #screen-test .sub{color:#cfe0e8;}
+  .timer-label{
+    text-align:center;font-size:14px;font-weight:700;letter-spacing:.1em;
+    color:#cfe0e8;margin-bottom:2px;
+  }
+  .timer{
+    font-size:min(20vw,110px);
+    font-weight:800;
+    text-align:center;
+    letter-spacing:.03em;
+    margin:0 0 4px;
+    font-variant-numeric:tabular-nums;
+  }
+  .progress-wrap{margin:0 0 16px;}
+  .progress-track{
+    width:100%;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden;
+  }
+  .progress-fill{
+    height:100%;width:0%;background:#fff;border-radius:7px;transition:width 1s linear;
+  }
+  .progress-ticks{display:flex;justify-content:space-between;margin-top:6px;padding:0 1px;}
+  .progress-ticks span{
+    font-size:12px;font-weight:700;color:#9fb8c4;min-width:18px;text-align:center;
+  }
+  .progress-ticks span.passed{color:#fff;}
+  .instruction{
+    text-align:center;
+    font-size:20px;
+    font-weight:600;
+    background:rgba(255,255,255,.12);
+    border-radius:12px;
+    padding:16px;
+    margin-bottom:16px;
+    min-height:32px;
+  }
+  .lap-panel{
+    background:rgba(255,255,255,.12);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:14px;
+    text-align:center;
+  }
+  .lap-count{font-size:44px;font-weight:800;}
+  .lap-sub{font-size:13px;color:#cfe0e8;}
+  .lap-tap-btn{
+    width:100%;
+    padding:26px;
+    font-size:24px;
+    font-weight:800;
+    border-radius:16px;
+    border:none;
+    background:#fff;
+    color:var(--accent);
+    margin-top:10px;
+  }
+  .test-actions{display:flex;gap:10px;margin-top:14px;}
+  .test-actions button{flex:1;}
+
+  /* --- borg picker --- */
+  .borg-title{font-size:15px;font-weight:700;margin-bottom:8px;}
+  .borg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .borg-cell{
+    padding:14px 4px;
+    border-radius:10px;
+    border:2px solid var(--line);
+    background:#fff;
+    font-size:15px;
+    font-weight:700;
+    color:var(--ink);
+    line-height:1.3;
+  }
+  .borg-cell small{display:block;font-weight:400;font-size:10px;color:var(--sub);}
+  .borg-cell.selected{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .borg-cell.selected small{color:#dfeaf0;}
+  #screen-test .borg-cell{background:rgba(255,255,255,.9);}
+  #screen-test .borg-cell.selected{background:#fff;color:var(--accent);}
+
+  /* --- 2カラム（距離／観察項目） --- */
+  .two-col{display:flex;gap:10px;margin-bottom:14px;}
+  .two-col > .panel-box{flex:1;min-width:0;}
+  .panel-box{background:rgba(255,255,255,.12);border-radius:14px;padding:12px;}
+  .panel-title{font-size:12px;color:#cfe0e8;margin-bottom:8px;font-weight:700;letter-spacing:.03em;}
+  .panel-box .lap-count{font-size:32px;}
+  .panel-box .lap-sub{font-size:12px;margin-bottom:8px;}
+  .panel-box .lap-tap-btn{padding:18px 6px;font-size:16px;line-height:1.3;}
+
+  .event-btn{
+    width:100%;padding:14px 6px;font-size:15px;font-weight:700;
+    border:none;border-radius:10px;background:#fff;color:var(--accent);margin-bottom:8px;
+  }
+  .event-btn:active{background:var(--accent-soft);}
+  .event-log{font-size:11px;color:#dfeaf0;line-height:1.6;}
+
+  /* --- Borgを開くボタン --- */
+  .borg-open-btn{
+    width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+    padding:14px 16px;border:none;border-radius:14px;background:#fff;margin-bottom:14px;
+  }
+  .borg-open-label{font-size:13px;font-weight:700;color:var(--sub);}
+  .borg-open-value{font-size:30px;font-weight:800;color:var(--accent);}
+
+  /* --- Borg縦スケール オーバーレイ --- */
+  .borg-overlay{
+    position:fixed;inset:0;background:rgba(15,25,30,.6);
+    display:flex;align-items:center;justify-content:center;z-index:100;
+    opacity:0;pointer-events:none;transition:opacity .15s;padding:20px;
+  }
+  .borg-overlay.show{opacity:1;pointer-events:auto;}
+  .borg-overlay-inner{
+    background:#fff;border-radius:20px;padding:18px;width:100%;max-width:420px;
+    max-height:85vh;overflow-y:auto;transform:scale(.7);
+    transition:transform .18s cubic-bezier(.34,1.56,.64,1);
+  }
+  .borg-overlay.show .borg-overlay-inner{transform:scale(1);}
+  .borg-overlay-title{font-size:15px;font-weight:700;color:var(--sub);margin-bottom:10px;text-align:center;}
+  .borg-vertical{display:flex;flex-direction:column;gap:6px;}
+  .borg-row{
+    display:flex;align-items:center;gap:14px;padding:10px 14px;
+    border:2px solid var(--line);border-radius:12px;background:#fff;
+  }
+  .borg-row:active{background:var(--accent-soft);border-color:var(--accent);}
+  .borg-row .num{font-weight:800;width:44px;text-align:center;color:var(--ink);}
+  .borg-row .label{font-size:13px;color:var(--sub);}
+
+  .result-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .result-row:last-child{border-bottom:none;}
+  .result-row span:first-child{color:var(--sub);}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:8px 4px;text-align:left;border-bottom:1px solid var(--line);}
+  th{color:var(--sub);font-weight:600;}
+
+  .empty{text-align:center;color:var(--sub);padding:30px 0;font-size:14px;}
+</style>
+</head>
+<body>
+
+<!-- ============ 設定画面 ============ -->
+<div id="screen-settings" class="screen active">
+  <h1>歩行試験</h1>
+  <p class="sub">検査条件を選択してください</p>
+
+  <div class="card">
+    <h2>モード</h2>
+    <div class="row">
+      <button class="choice-btn selected" data-group="mode" data-value="6">6分間</button>
+      <button class="choice-btn" data-group="mode" data-value="2">2分間</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>種別</h2>
+    <div class="row">
+      <button class="choice-btn selected" data-group="type" data-value="resp">呼吸リハ用</button>
+      <button class="choice-btn" data-group="type" data-value="cardiac">心リハ用</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>検査前バイタル</h2>
+    <div class="vitals-row">
+      <div class="wheel-field">
+        <label>収縮期血圧</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-pre-sbp"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">mmHg</span>
+      </div>
+      <div class="wheel-field">
+        <label>拡張期血圧</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-pre-dbp"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">mmHg</span>
+      </div>
+    </div>
+    <div class="vitals-row">
+      <div class="wheel-field">
+        <label>心拍数</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-pre-hr"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">bpm</span>
+      </div>
+      <div class="wheel-field">
+        <label>SpO2</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-pre-spo2"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">%</span>
+      </div>
+    </div>
+  </div>
+
+  <button class="borg-open-btn" id="pre-borg-btn">
+    <span class="borg-open-label">検査前 修正Borgスケール</span>
+    <span class="borg-open-value">未入力</span>
+  </button>
+
+  <button class="big-btn" id="start-test-btn">検査開始</button>
+  <button class="big-btn secondary" id="goto-history-btn">記録一覧を見る</button>
+</div>
+
+<!-- ============ 検査画面 ============ -->
+<div id="screen-test" class="screen">
+  <p class="sub" id="test-mode-label">6分間歩行</p>
+  <div class="timer-label">残り</div>
+  <div class="timer" id="timer-display">06:00</div>
+  <div class="progress-wrap">
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-ticks" id="progress-ticks"></div>
+  </div>
+  <div class="instruction" id="instruction-text">「スタート」の合図で歩き始めてください</div>
+
+  <div class="two-col">
+    <div class="panel-box">
+      <div class="panel-title">距離</div>
+      <div class="lap-count" id="lap-count">0 <span style="font-size:16px;">周</span></div>
+      <div class="lap-sub" id="lap-distance">0 m</div>
+      <button class="lap-tap-btn" id="lap-tap-btn">周回タップ<br>(20m)</button>
+    </div>
+    <div class="panel-box">
+      <div class="panel-title">観察項目</div>
+      <button class="event-btn" id="event-furatsuki-btn">ふらつき</button>
+      <button class="event-btn" id="event-tsumazuki-btn">つまずき</button>
+      <div class="event-log" id="event-log"></div>
+    </div>
+  </div>
+
+  <button class="borg-open-btn" id="live-borg-btn">
+    <span class="borg-open-label">修正Borgスケール</span>
+    <span class="borg-open-value">未入力</span>
+  </button>
+
+  <div class="test-actions">
+    <button class="big-btn secondary" id="pause-btn" style="background:#fff;">一時停止</button>
+    <button class="big-btn danger" id="finish-btn">検査終了</button>
+  </div>
+</div>
+
+<!-- ============ 検査後入力画面 ============ -->
+<div id="screen-post" class="screen">
+  <h1>検査後の記録</h1>
+  <p class="sub">終了時の状態を入力してください</p>
+
+  <div class="card">
+    <h2>周回・距離の確認</h2>
+    <div class="row">
+      <div><label>周回数（20m×）</label><input type="number" id="post-laps"></div>
+      <div><label>端数距離 (m)</label><input type="number" id="post-remainder" value="0"></div>
+    </div>
+    <div class="result-row"><span>合計距離</span><span id="post-total-distance">0 m</span></div>
+  </div>
+
+  <div class="card">
+    <h2>検査後バイタル</h2>
+    <div class="vitals-row">
+      <div class="wheel-field">
+        <label>収縮期血圧</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-post-sbp"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">mmHg</span>
+      </div>
+      <div class="wheel-field">
+        <label>拡張期血圧</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-post-dbp"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">mmHg</span>
+      </div>
+    </div>
+    <div class="vitals-row">
+      <div class="wheel-field">
+        <label>心拍数</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-post-hr"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">bpm</span>
+      </div>
+      <div class="wheel-field">
+        <label>SpO2</label>
+        <div class="wheel-box">
+          <div class="wheel-picker" id="wheel-post-spo2"></div>
+          <div class="wheel-indicator"></div>
+        </div>
+        <span class="wheel-unit">%</span>
+      </div>
+    </div>
+  </div>
+
+  <button class="borg-open-btn" id="post-borg-btn">
+    <span class="borg-open-label">検査後 修正Borgスケール</span>
+    <span class="borg-open-value">未入力</span>
+  </button>
+
+  <div class="card">
+    <h2>メモ（任意）</h2>
+    <textarea id="post-memo" placeholder="中止理由、症状など"></textarea>
+  </div>
+
+  <button class="big-btn" id="save-result-btn">保存する</button>
+</div>
+
+<!-- ============ 履歴画面 ============ -->
+<div id="screen-history" class="screen">
+  <h1>記録一覧</h1>
+  <p class="sub">直近7日間の記録（個人名は保存されません）</p>
+  <div id="history-list"></div>
+  <button class="big-btn secondary" id="back-from-history-btn">設定に戻る</button>
+  <button class="big-btn danger" id="clear-history-btn">履歴を全て削除</button>
+</div>
+
+<!-- ============ Borg 縦スケール オーバーレイ ============ -->
+<div id="borg-overlay" class="borg-overlay">
+  <div class="borg-overlay-inner">
+    <div class="borg-overlay-title" id="borg-overlay-title">修正Borgスケール</div>
+    <div class="borg-vertical" id="borg-vertical-list"></div>
+    <button class="big-btn secondary" id="borg-overlay-close" style="margin-top:12px;">閉じる</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
