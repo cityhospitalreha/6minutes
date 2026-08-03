@@ -38,40 +38,6 @@
   .screen{display:none;min-height:100vh;padding:20px;padding-bottom:60px;max-width:800px;margin:0 auto;}
   .screen.active{display:block;}
 
-  /* --- iPad（幅700px以上）向けに拡大 --- */
-  @media (min-width:700px){
-    .screen{padding:36px 44px 70px;}
-    h1{font-size:32px;}
-    .sub{font-size:17px;}
-    .card{padding:24px;border-radius:18px;}
-    .card h2{font-size:18px;}
-    label{font-size:15px;}
-    input[type=number], textarea{font-size:20px;padding:16px;}
-    .choice-btn{font-size:19px;padding:20px 12px;}
-    .big-btn{font-size:23px;padding:24px;}
-    .instruction{font-size:26px;padding:22px;}
-    .lap-count{font-size:44px;}
-    .panel-title{font-size:15px;}
-    .panel-box .lap-tap-btn{font-size:22px;padding:26px 10px;}
-    .event-btn{font-size:19px;padding:20px 10px;}
-    .borg-open-label{font-size:16px;}
-    .borg-open-value{font-size:40px;}
-    .borg-open-btn{padding:20px 22px;}
-    .borg-overlay-inner{max-width:560px;padding:16px;}
-    .borg-overlay-title{font-size:17px;margin-bottom:6px;}
-    .borg-row{padding:7px 20px;}
-    .borg-row .num{font-size:28px;}
-    .borg-row .label{font-size:15px;}
-    .borg-vertical{gap:4px;}
-    #borg-overlay-close{padding:12px;margin-top:8px !important;font-size:18px;}
-    table{font-size:15px;}
-    .wheel-picker{height:190px;}
-    .wheel-item{height:54px;font-size:19px;}
-    .wheel-item.center{font-size:30px;}
-    .wheel-indicator{height:54px;}
-    .wheel-unit{font-size:14px;}
-  }
-
   h1{font-size:22px;margin:0 0 4px;letter-spacing:.02em;}
   .sub{color:var(--sub);font-size:14px;margin:0 0 20px;}
 
@@ -278,6 +244,11 @@
   .panel-box .lap-count{font-size:32px;}
   .panel-box .lap-sub{font-size:12px;margin-bottom:8px;}
   .panel-box .lap-tap-btn{padding:18px 6px;font-size:16px;line-height:1.3;}
+  .lap-minus-btn{
+    width:100%;margin-top:6px;padding:8px 6px;font-size:12px;font-weight:600;
+    border:1px solid rgba(255,255,255,.4);border-radius:8px;background:transparent;color:#dfeaf0;
+  }
+  .lap-minus-btn:active{background:rgba(255,255,255,.15);}
 
   .event-btn{
     width:100%;padding:14px 6px;font-size:15px;font-weight:700;
@@ -287,12 +258,14 @@
   .event-log{font-size:11px;color:#dfeaf0;line-height:1.6;}
 
   /* --- Borgを開くボタン --- */
+  .borg-btn-row{display:flex;gap:10px;margin-bottom:14px;}
+  .borg-btn-row .borg-open-btn{flex:1;margin-bottom:0;min-width:0;}
   .borg-open-btn{
     width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
     padding:14px 16px;border:none;border-radius:14px;background:#fff;margin-bottom:14px;
   }
-  .borg-open-label{font-size:13px;font-weight:700;color:var(--sub);}
-  .borg-open-value{font-size:30px;font-weight:800;color:var(--accent);}
+  .borg-open-label{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+  .borg-open-value{font-size:28px;font-weight:800;color:var(--accent);}
 
   /* --- Borg縦スケール オーバーレイ --- */
   .borg-overlay{
@@ -326,6 +299,40 @@
   th{color:var(--sub);font-weight:600;}
 
   .empty{text-align:center;color:var(--sub);padding:30px 0;font-size:14px;}
+  /* --- iPad（幅700px以上）向けに拡大 --- */
+  @media (min-width:700px){
+    .screen{padding:36px 44px 70px;}
+    h1{font-size:32px;}
+    .sub{font-size:17px;}
+    .card{padding:24px;border-radius:18px;}
+    .card h2{font-size:18px;}
+    label{font-size:15px;}
+    input[type=number], textarea{font-size:20px;padding:16px;}
+    .choice-btn{font-size:19px;padding:20px 12px;}
+    .big-btn{font-size:23px;padding:24px;}
+    .instruction{font-size:26px;padding:22px;}
+    .lap-count{font-size:44px;}
+    .panel-title{font-size:15px;}
+    .panel-box .lap-tap-btn{font-size:22px;padding:26px 10px;}
+    .event-btn{font-size:19px;padding:20px 10px;}
+    .borg-open-label{font-size:15px;}
+    .borg-open-value{font-size:36px;}
+    .borg-open-btn{padding:18px 18px;}
+    .borg-overlay-inner{max-width:560px;padding:12px;}
+    .borg-overlay-title{font-size:17px;margin-bottom:4px;}
+    .borg-row{padding:7px 20px;}
+    .borg-row .num{font-size:36px;}
+    .borg-row .label{font-size:18px;}
+    .borg-vertical{gap:3px;}
+    #borg-overlay-close{padding:10px;margin-top:6px !important;font-size:18px;}
+    table{font-size:15px;}
+    .wheel-picker{height:190px;}
+    .wheel-item{height:54px;font-size:19px;}
+    .wheel-item.center{font-size:30px;}
+    .wheel-indicator{height:54px;}
+    .wheel-unit{font-size:14px;}
+  }
+
 </style>
 </head>
 <body>
@@ -412,6 +419,7 @@
       <div class="lap-count" id="lap-count">0 <span style="font-size:16px;">周</span></div>
       <div class="lap-sub" id="lap-distance">0 m</div>
       <button class="lap-tap-btn" id="lap-tap-btn">周回タップ<br>(20m)</button>
+      <button class="lap-minus-btn" id="lap-minus-btn">-1（タップミス修正）</button>
     </div>
     <div class="panel-box">
       <div class="panel-title">観察項目</div>
@@ -421,10 +429,7 @@
     </div>
   </div>
 
-  <button class="borg-open-btn" id="live-borg-btn">
-    <span class="borg-open-label">修正Borgスケール</span>
-    <span class="borg-open-value">未入力</span>
-  </button>
+  <div class="borg-btn-row" id="live-borg-buttons"></div>
   <div class="event-log" id="borg-log" style="margin:-8px 0 14px;padding:0 4px;"></div>
 
   <div class="test-actions">
@@ -440,6 +445,7 @@
 
   <div class="card">
     <h2>周回・距離の確認</h2>
+    <div class="result-row"><span>検査時間</span><span id="post-duration">-</span></div>
     <div class="row">
       <div><label>周回数（20m×）</label><input type="number" id="post-laps"></div>
       <div><label>端数距離 (m)</label><input type="number" id="post-remainder" value="0"></div>
@@ -500,10 +506,7 @@
     <div class="result-row"><span>SpO2</span><span id="diff-spo2">-</span></div>
   </div>
 
-  <button class="borg-open-btn" id="post-borg-btn">
-    <span class="borg-open-label">検査後 修正Borgスケール</span>
-    <span class="borg-open-value">未入力</span>
-  </button>
+  <div class="borg-btn-row" id="post-borg-buttons"></div>
 
   <div class="card">
     <h2>メモ（任意）</h2>

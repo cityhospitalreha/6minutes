@@ -67,8 +67,8 @@ const INSTRUCTIONS = {
 const state = {
   mode: 6,
   type: 'resp',
-  postBorg: null,
-  liveBorg: null,
+  liveBorgValues: {},
+  postBorgValues: {},
   laps: 0,
   events: [],
   borgLog: [],
@@ -78,6 +78,18 @@ const state = {
   timerInterval: null,
   running: false,
 };
+
+// ---- 種別ごとのBorgトラック定義 ----
+function borgTracks(){
+  return state.type === 'resp'
+    ? [
+        { key:'dyspnea', label:'呼吸困難感',   scale: CR10_SCALE },
+        { key:'fatigue', label:'全身の疲労感', scale: CR10_SCALE },
+      ]
+    : [
+        { key:'rpe', label:'自覚的運動強度（RPE）', scale: RPE_SCALE },
+      ];
+}
 
 // ===================== 画面切り替え =====================
 function showScreen(id){
@@ -177,11 +189,6 @@ window.addEventListener('load', () => {
 
 function wheelVal(id){ return wheelPickers[id].value; }
 function resetWheel(id, initial){ wheelPickers[id].setValue(initial); }
-function currentBorgInfo(){
-  return state.type === 'resp'
-    ? { scale: CR10_SCALE, title: '修正Borgスケール（呼吸困難感）' }
-    : { scale: RPE_SCALE,  title: 'Borgスケール（自覚的運動強度）' };
-}
 
 function buildVerticalBorg(container, scale, onSelect){
   container.innerHTML = '';
@@ -211,30 +218,24 @@ document.getElementById('borg-overlay').addEventListener('click', (e) => {
   if(e.target.id === 'borg-overlay') closeBorgOverlay();
 });
 
-function setBorgButtonValue(btnId, value){
-  document.getElementById(btnId).querySelector('.borg-open-value').textContent =
-    (value === null || value === undefined) ? '未入力' : value;
-}
-
-function refreshBorgLabels(){
-  const info = currentBorgInfo();
-  document.getElementById('live-borg-btn').querySelector('.borg-open-label').textContent = info.title;
-  document.getElementById('post-borg-btn').querySelector('.borg-open-label').textContent = '検査後 ' + info.title;
-}
-refreshBorgLabels();
-
-document.getElementById('live-borg-btn').addEventListener('click', () => {
-  const info = currentBorgInfo();
-  openBorgOverlay(info.title, info.scale, v => {
-    state.liveBorg = v;
-    setBorgButtonValue('live-borg-btn', v);
-    recordBorgLog(v);
+// containerId: ボタンを並べる場所 / titlePrefix: '検査前 '等 / valuesObj: state.liveBorgValues等 / isLive: 検査中ログを残すか
+function buildBorgButtons(containerId, titlePrefix, valuesObj, isLive){
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  borgTracks().forEach(track => {
+    const btn = document.createElement('button');
+    btn.className = 'borg-open-btn';
+    btn.innerHTML = `<span class="borg-open-label">${titlePrefix}${track.label}</span><span class="borg-open-value">${valuesObj[track.key] ?? '未入力'}</span>`;
+    btn.addEventListener('click', () => {
+      openBorgOverlay(titlePrefix + track.label, track.scale, v => {
+        valuesObj[track.key] = v;
+        btn.querySelector('.borg-open-value').textContent = v;
+        if(isLive) recordBorgLog(track.label, v);
+      });
+    });
+    container.appendChild(btn);
   });
-});
-document.getElementById('post-borg-btn').addEventListener('click', () => {
-  const info = currentBorgInfo();
-  openBorgOverlay('検査後 ' + info.title, info.scale, v => { state.postBorg = v; setBorgButtonValue('post-borg-btn', v); });
-});
+}
 
 // ===================== 設定画面：モード/種別の選択 =====================
 document.querySelectorAll('.choice-btn[data-group="mode"]').forEach(btn => {
@@ -249,7 +250,6 @@ document.querySelectorAll('.choice-btn[data-group="type"]').forEach(btn => {
     document.querySelectorAll('[data-group="type"]').forEach(b => b.classList.remove('selected'));
     btn.classList.add('selected');
     state.type = btn.dataset.value;
-    refreshBorgLabels();
   });
 });
 
@@ -258,7 +258,7 @@ document.getElementById('start-test-btn').addEventListener('click', () => {
   state.totalSeconds = state.mode * 60;
   state.timerSeconds = state.totalSeconds;
   state.laps = 0;
-  state.liveBorg = null;
+  state.liveBorgValues = {};
   state.events = [];
   state.borgLog = [];
   state.lastMinuteMark = 0;
@@ -273,7 +273,7 @@ document.getElementById('start-test-btn').addEventListener('click', () => {
   updateProgress();
   document.getElementById('instruction-text').textContent = INSTRUCTIONS[state.mode][state.totalSeconds] || '準備ができたら「開始」を押してください';
   document.getElementById('pause-btn').textContent = '開始';
-  setBorgButtonValue('live-borg-btn', null);
+  buildBorgButtons('live-borg-buttons', '', state.liveBorgValues, true);
   renderEvents();
   renderBorgLog();
   showScreen('screen-test');
@@ -364,6 +364,10 @@ document.getElementById('lap-tap-btn').addEventListener('click', () => {
   state.laps++;
   updateLapDisplay();
 });
+document.getElementById('lap-minus-btn').addEventListener('click', () => {
+  state.laps = Math.max(0, state.laps - 1);
+  updateLapDisplay();
+});
 
 // ===================== 観察項目（ふらつき・つまずき） =====================
 function fmtMMSS(sec){
@@ -388,9 +392,9 @@ document.getElementById('event-furatsuki-btn').addEventListener('click', () => a
 document.getElementById('event-tsumazuki-btn').addEventListener('click', () => addEvent('つまずき'));
 
 // ===================== Borgの推移ログ（何分目に何点だったか） =====================
-function recordBorgLog(value){
+function recordBorgLog(label, value){
   const elapsed = state.totalSeconds - state.timerSeconds;
-  state.borgLog.push({ value, elapsed });
+  state.borgLog.push({ label, value, elapsed });
   renderBorgLog();
 }
 function renderBorgLog(){
@@ -398,7 +402,7 @@ function renderBorgLog(){
   if(!el) return;
   if(state.borgLog.length === 0){ el.innerHTML = ''; return; }
   el.innerHTML = '<div>Borg推移：' +
-    state.borgLog.map(e => fmtMMSS(e.elapsed) + '経過→' + e.value).join(' / ') +
+    state.borgLog.map(e => fmtMMSS(e.elapsed) + '経過 ' + e.label + '→' + e.value).join(' / ') +
     '</div>';
 }
 
@@ -410,11 +414,15 @@ document.getElementById('finish-btn').addEventListener('click', () => {
 });
 
 function goToPostScreen(){
+  state.testDuration = state.totalSeconds - state.timerSeconds;
+  const completed = state.timerSeconds <= 0;
+  document.getElementById('post-duration').textContent =
+    fmtMMSS(state.testDuration) + (completed ? '（時間通り完了）' : '（途中終了）');
   document.getElementById('post-laps').value = state.laps;
   document.getElementById('post-remainder').value = 0;
   updatePostDistance();
-  state.postBorg = null;
-  setBorgButtonValue('post-borg-btn', null);
+  state.postBorgValues = {};
+  buildBorgButtons('post-borg-buttons', '検査後 ', state.postBorgValues, false);
   ['post-sbp','post-dbp','post-hr','post-spo2'].forEach(id => {
     const cfg = WHEEL_CONFIG.find(c => c.id === id);
     if(cfg) resetWheel(id, cfg.initial);
@@ -422,7 +430,7 @@ function goToPostScreen(){
   const historyCard = document.getElementById('post-borg-history-card');
   if(state.borgLog.length > 0){
     document.getElementById('post-borg-history').innerHTML =
-      state.borgLog.map(e => `<div class="result-row"><span>${fmtMMSS(e.elapsed)}経過</span><span>${e.value}</span></div>`).join('');
+      state.borgLog.map(e => `<div class="result-row"><span>${fmtMMSS(e.elapsed)}経過 ${e.label}</span><span>${e.value}</span></div>`).join('');
     historyCard.style.display = '';
   } else {
     historyCard.style.display = 'none';
@@ -472,10 +480,12 @@ document.getElementById('save-result-btn').addEventListener('click', () => {
       dbp: wheelVal('post-dbp'),
       hr: wheelVal('post-hr'),
       spo2: wheelVal('post-spo2'),
-      borg: state.postBorg,
+      borg: { ...state.postBorgValues },
     },
     laps, remainder,
     totalDistance: laps * 20 + remainder,
+    durationSec: state.testDuration,
+    completed: state.timerSeconds <= 0,
     events: state.events.map(e => ({ type: e.type, at: fmtMMSS(e.elapsed) })),
     borgLog: state.borgLog.map(e => ({ value: e.value, at: fmtMMSS(e.elapsed) })),
     memo: document.getElementById('post-memo').value,
@@ -522,20 +532,26 @@ function renderHistory(){
     return;
   }
   let html = '<div class="card"><table><thead><tr>' +
-    '<th>日時</th><th>種別</th><th>距離</th><th>HR前→後</th><th>SpO2前→後</th><th>検査後Borg</th><th>観察</th>' +
+    '<th>日時</th><th>種別</th><th>時間</th><th>距離</th><th>HR前→後</th><th>SpO2前→後</th><th>検査後Borg</th><th>観察</th>' +
     '</tr></thead><tbody>';
   records.forEach(r => {
     const typeLabel = (r.mode===6?'6分':'2分') + '/' + (r.type==='resp'?'呼吸':'心リハ');
     const fura = (r.events||[]).filter(e=>e.type==='ふらつき').length;
     const tsuma = (r.events||[]).filter(e=>e.type==='つまずき').length;
     const eventsLabel = (fura===0 && tsuma===0) ? '-' : `ふら${fura}/つま${tsuma}`;
+    const durationLabel = (r.durationSec!=null) ? fmtMMSS(r.durationSec) + (r.completed===false ? '(途中)' : '') : '-';
+    const borgObj = r.post.borg || {};
+    const borgLabel = r.type === 'resp'
+      ? `呼吸${borgObj.dyspnea ?? '-'}/疲労${borgObj.fatigue ?? '-'}`
+      : `${borgObj.rpe ?? '-'}`;
     html += `<tr>
       <td>${fmtDate(r.timestamp)}</td>
       <td>${typeLabel}</td>
+      <td>${durationLabel}</td>
       <td>${r.totalDistance}m</td>
       <td>${r.pre.hr||'-'}→${r.post.hr||'-'}</td>
       <td>${r.pre.spo2||'-'}→${r.post.spo2||'-'}</td>
-      <td>${r.post.borg??'-'}</td>
+      <td>${borgLabel}</td>
       <td>${eventsLabel}</td>
     </tr>`;
   });
