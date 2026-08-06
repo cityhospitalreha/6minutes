@@ -73,6 +73,9 @@ const state = {
   events: [],
   borgLog: [],
   lastMinuteMark: 0,
+  recoveryElapsed: 0,
+  recoveryInterval: null,
+  recoveryLog: [],
   timerSeconds: 360,
   totalSeconds: 360,
   timerInterval: null,
@@ -107,6 +110,7 @@ const WHEEL_CONFIG = [
   { id:'post-dbp', min:40, max:140, unit:'mmHg', initial:70,  onChange:() => updateVitalsDiff() },
   { id:'post-hr',  min:30, max:200, unit:'bpm',  initial:75,  onChange:() => updateVitalsDiff() },
   { id:'post-spo2',min:60, max:100, unit:'%',    initial:97,  onChange:() => updateVitalsDiff() },
+  { id:'recovery-spo2', min:60, max:100, unit:'%', initial:97 },
 ];
 const wheelPickers = {};
 
@@ -146,9 +150,14 @@ function initWheelPicker(cfg){
 
   const picker = { value: cfg.initial, unit: cfg.unit };
 
+  let cachedItemHeight = 44;
   function itemHeight(){
     const first = el.querySelector('.wheel-item:not(.spacer)');
-    return first ? first.getBoundingClientRect().height : 44;
+    if(first){
+      const h = first.getBoundingClientRect().height;
+      if(h > 0){ cachedItemHeight = h; return h; }
+    }
+    return cachedItemHeight; // 非表示(display:none)で高さ0の時は直近の有効値を使う
   }
   function scrollToValue(v, smooth){
     const idx = values.indexOf(v);
@@ -162,9 +171,11 @@ function initWheelPicker(cfg){
 
   let debounce;
   el.addEventListener('scroll', () => {
+    if(el.offsetParent === null) return; // 非表示中のスクロールイベントは無視（値の誤上書き防止）
     highlight();
     clearTimeout(debounce);
     debounce = setTimeout(() => {
+      if(el.offsetParent === null) return; // 100ms後に非表示になっていた場合も無視
       const h = itemHeight();
       const idx = Math.max(0, Math.min(values.length-1, Math.round(el.scrollTop / h)));
       picker.value = values[idx];
@@ -174,8 +185,8 @@ function initWheelPicker(cfg){
 
   requestAnimationFrame(() => { scrollToValue(picker.value, false); highlight(); });
 
-  picker.setValue = (v) => {
-    picker.value = v; scrollToValue(v, true); setTimeout(highlight, 250);
+  picker.setValue = (v, instant) => {
+    picker.value = v; scrollToValue(v, !instant); setTimeout(highlight, instant ? 0 : 250);
     if(cfg.onChange) cfg.onChange(v);
   };
   wheelPickers[cfg.id] = picker;
@@ -184,7 +195,7 @@ function initWheelPicker(cfg){
 WHEEL_CONFIG.forEach(initWheelPicker);
 // 画面切替後にレイアウトが確定してから位置合わせし直す（初回のズレ防止）
 window.addEventListener('load', () => {
-  setTimeout(() => WHEEL_CONFIG.forEach(cfg => wheelPickers[cfg.id].setValue(wheelPickers[cfg.id].value)), 150);
+  setTimeout(() => WHEEL_CONFIG.forEach(cfg => wheelPickers[cfg.id].setValue(wheelPickers[cfg.id].value, true)), 150);
 });
 
 function wheelVal(id){ return wheelPickers[id].value; }
@@ -413,6 +424,74 @@ document.getElementById('finish-btn').addEventListener('click', () => {
   goToPostScreen();
 });
 
+// ===================== SpO2回復モニタリング =====================
+const RECOVERY_MAX_SECONDS = 600; // 最大10分
+
+function updateRecoveryTimerDisplay(){
+  const m = Math.floor(state.recoveryElapsed / 60).toString().padStart(2,'0');
+  const s = (state.recoveryElapsed % 60).toString().padStart(2,'0');
+  document.getElementById('recovery-timer').textContent = `${m}:${s}`;
+}
+
+function recoveryTick(){
+  state.recoveryElapsed++;
+  updateRecoveryTimerDisplay();
+  if(state.recoveryElapsed > 0 && state.recoveryElapsed % 30 === 0){
+    const el = document.getElementById('recovery-timer');
+    el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+  }
+  if(state.recoveryElapsed >= RECOVERY_MAX_SECONDS){
+    stopRecoveryTimer(true);
+  }
+}
+
+function startRecoveryTimer(){
+  state.recoveryElapsed = 0;
+  updateRecoveryTimerDisplay();
+  clearInterval(state.recoveryInterval);
+  state.recoveryInterval = setInterval(recoveryTick, 1000);
+  document.getElementById('recovery-start-btn').style.display = 'none';
+  document.getElementById('recovery-record-btn').style.display = '';
+  document.getElementById('recovery-stop-btn').style.display = '';
+}
+function stopRecoveryTimer(auto){
+  clearInterval(state.recoveryInterval);
+  state.recoveryInterval = null;
+  document.getElementById('recovery-record-btn').style.display = 'none';
+  document.getElementById('recovery-stop-btn').style.display = 'none';
+  const startBtn = document.getElementById('recovery-start-btn');
+  startBtn.style.display = '';
+  startBtn.textContent = auto ? '10分に達したため終了しました（もう一度計測）' : '計測終了（もう一度計測）';
+}
+function renderRecoveryLog(){
+  const el = document.getElementById('recovery-log');
+  if(state.recoveryLog.length === 0){ el.innerHTML = ''; return; }
+  el.innerHTML = state.recoveryLog
+    .map(e => `<div class="result-row"><span>${fmtMMSS(e.elapsed)}経過</span><span>${e.spo2}%</span></div>`)
+    .join('');
+}
+document.getElementById('recovery-start-btn').addEventListener('click', startRecoveryTimer);
+document.getElementById('recovery-stop-btn').addEventListener('click', () => stopRecoveryTimer(false));
+document.getElementById('recovery-record-btn').addEventListener('click', () => {
+  const v = wheelVal('recovery-spo2');
+  state.recoveryLog.push({ elapsed: state.recoveryElapsed, spo2: v });
+  renderRecoveryLog();
+});
+function resetRecoveryUI(){
+  clearInterval(state.recoveryInterval);
+  state.recoveryInterval = null;
+  state.recoveryElapsed = 0;
+  state.recoveryLog = [];
+  updateRecoveryTimerDisplay();
+  renderRecoveryLog();
+  const startBtn = document.getElementById('recovery-start-btn');
+  startBtn.style.display = '';
+  startBtn.textContent = '計測開始';
+  document.getElementById('recovery-record-btn').style.display = 'none';
+  document.getElementById('recovery-stop-btn').style.display = 'none';
+  resetWheel('recovery-spo2', 97);
+}
+
 function goToPostScreen(){
   state.testDuration = state.totalSeconds - state.timerSeconds;
   const completed = state.timerSeconds <= 0;
@@ -422,6 +501,7 @@ function goToPostScreen(){
   document.getElementById('post-remainder').value = 0;
   updatePostDistance();
   state.postBorgValues = {};
+  resetRecoveryUI();
   buildBorgButtons('post-borg-buttons', '検査後 ', state.postBorgValues, false);
   ['post-sbp','post-dbp','post-hr','post-spo2'].forEach(id => {
     const cfg = WHEEL_CONFIG.find(c => c.id === id);
@@ -461,6 +541,8 @@ function saveRecords(records){
 }
 
 document.getElementById('save-result-btn').addEventListener('click', () => {
+  clearInterval(state.recoveryInterval);
+  state.recoveryInterval = null;
   const laps = Number(document.getElementById('post-laps').value) || 0;
   const remainder = Number(document.getElementById('post-remainder').value) || 0;
 
@@ -488,6 +570,7 @@ document.getElementById('save-result-btn').addEventListener('click', () => {
     completed: state.timerSeconds <= 0,
     events: state.events.map(e => ({ type: e.type, at: fmtMMSS(e.elapsed) })),
     borgLog: state.borgLog.map(e => ({ value: e.value, at: fmtMMSS(e.elapsed) })),
+    recoveryLog: state.recoveryLog.map(e => ({ spo2: e.spo2, at: fmtMMSS(e.elapsed) })),
     memo: document.getElementById('post-memo').value,
   };
 
