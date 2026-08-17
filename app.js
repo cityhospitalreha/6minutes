@@ -76,6 +76,7 @@ const state = {
   recoveryElapsed: 0,
   recoveryInterval: null,
   recoveryLog: [],
+  historyRecords: [],
   timerSeconds: 360,
   totalSeconds: 360,
   timerInterval: null,
@@ -106,10 +107,10 @@ const WHEEL_CONFIG = [
   { id:'pre-dbp',  min:40, max:140, unit:'mmHg', initial:70 },
   { id:'pre-hr',   min:30, max:200, unit:'bpm',  initial:75 },
   { id:'pre-spo2', min:60, max:100, unit:'%',    initial:97 },
-  { id:'post-sbp', min:70, max:220, unit:'mmHg', initial:120, onChange:() => updateVitalsDiff() },
-  { id:'post-dbp', min:40, max:140, unit:'mmHg', initial:70,  onChange:() => updateVitalsDiff() },
-  { id:'post-hr',  min:30, max:200, unit:'bpm',  initial:75,  onChange:() => updateVitalsDiff() },
-  { id:'post-spo2',min:60, max:100, unit:'%',    initial:97,  onChange:() => updateVitalsDiff() },
+  { id:'post-sbp', min:70, max:220, unit:'mmHg', initial:130, onChange:() => updateVitalsDiff() },
+  { id:'post-dbp', min:40, max:140, unit:'mmHg', initial:75,  onChange:() => updateVitalsDiff() },
+  { id:'post-hr',  min:30, max:200, unit:'bpm',  initial:100, onChange:() => updateVitalsDiff() },
+  { id:'post-spo2',min:60, max:100, unit:'%',    initial:95,  onChange:() => updateVitalsDiff() },
   { id:'recovery-spo2', min:60, max:100, unit:'%', initial:97 },
 ];
 const wheelPickers = {};
@@ -448,6 +449,7 @@ function recoveryTick(){
 function startRecoveryTimer(){
   state.recoveryElapsed = 0;
   updateRecoveryTimerDisplay();
+  resetWheel('recovery-spo2', wheelVal('post-spo2')); // 検査後SpO2の値から開始（スクロールの手間を減らす）
   clearInterval(state.recoveryInterval);
   state.recoveryInterval = setInterval(recoveryTick, 1000);
   document.getElementById('recovery-start-btn').style.display = 'none';
@@ -495,6 +497,7 @@ function resetRecoveryUI(){
 function goToPostScreen(){
   state.testDuration = state.totalSeconds - state.timerSeconds;
   const completed = state.timerSeconds <= 0;
+  showScreen('screen-post');
   document.getElementById('post-duration').textContent =
     fmtMMSS(state.testDuration) + (completed ? '（時間通り完了）' : '（途中終了）');
   document.getElementById('post-laps').value = state.laps;
@@ -515,7 +518,6 @@ function goToPostScreen(){
   } else {
     historyCard.style.display = 'none';
   }
-  showScreen('screen-post');
 }
 
 function updatePostDistance(){
@@ -608,6 +610,7 @@ function fmtDate(ts){
 
 function renderHistory(){
   const records = loadRecords().sort((a,b) => b.timestamp - a.timestamp);
+  state.historyRecords = records; // 詳細表示用に保持
   const container = document.getElementById('history-list');
   if(records.length === 0){
     container.innerHTML = '<div class="card empty">まだ記録がありません</div>';
@@ -615,9 +618,9 @@ function renderHistory(){
     return;
   }
   let html = '<div class="card"><table><thead><tr>' +
-    '<th>日時</th><th>種別</th><th>時間</th><th>距離</th><th>HR前→後</th><th>SpO2前→後</th><th>検査後Borg</th><th>観察</th>' +
+    '<th>日時</th><th>種別</th><th>時間</th><th>距離</th><th>HR前→後</th><th>SpO2前→後</th><th>検査後Borg</th><th>観察</th><th>回復</th>' +
     '</tr></thead><tbody>';
-  records.forEach(r => {
+  records.forEach((r, i) => {
     const typeLabel = (r.mode===6?'6分':'2分') + '/' + (r.type==='resp'?'呼吸':'心リハ');
     const fura = (r.events||[]).filter(e=>e.type==='ふらつき').length;
     const tsuma = (r.events||[]).filter(e=>e.type==='つまずき').length;
@@ -627,7 +630,8 @@ function renderHistory(){
     const borgLabel = r.type === 'resp'
       ? `呼吸${borgObj.dyspnea ?? '-'}/疲労${borgObj.fatigue ?? '-'}`
       : `${borgObj.rpe ?? '-'}`;
-    html += `<tr>
+    const recoveryLabel = (r.recoveryLog && r.recoveryLog.length) ? `${r.recoveryLog.length}件` : '-';
+    html += `<tr class="history-row" data-index="${i}">
       <td>${fmtDate(r.timestamp)}</td>
       <td>${typeLabel}</td>
       <td>${durationLabel}</td>
@@ -636,12 +640,62 @@ function renderHistory(){
       <td>${r.pre.spo2||'-'}→${r.post.spo2||'-'}</td>
       <td>${borgLabel}</td>
       <td>${eventsLabel}</td>
+      <td>${recoveryLabel}</td>
     </tr>`;
   });
-  html += '</tbody></table></div>';
+  html += '</tbody></table></div><p class="sub" style="margin-top:8px;">行をタップすると詳細（SpO2回復推移など）を確認できます</p>';
   container.innerHTML = html;
+  container.querySelectorAll('.history-row').forEach(row => {
+    row.addEventListener('click', () => openRecordDetail(state.historyRecords[Number(row.dataset.index)]));
+  });
   showScreen('screen-history');
 }
+
+// ===================== 記録詳細オーバーレイ =====================
+function openRecordDetail(r){
+  if(!r) return;
+  document.getElementById('record-overlay-title').textContent = fmtDate(r.timestamp) + ' の記録';
+  const typeLabel = (r.mode===6?'6分間':'2分間') + '歩行（' + (r.type==='resp'?'呼吸リハ':'心リハ') + '）';
+  const durationLabel = (r.durationSec!=null) ? fmtMMSS(r.durationSec) + (r.completed===false ? '（途中終了）' : '（時間通り完了）') : '-';
+  const borgObj = r.post.borg || {};
+  const borgLabel = r.type === 'resp'
+    ? `呼吸困難感 ${borgObj.dyspnea ?? '-'} ／ 全身の疲労感 ${borgObj.fatigue ?? '-'}`
+    : `RPE ${borgObj.rpe ?? '-'}`;
+
+  let html = '';
+  html += `<div class="detail-row"><span>モード</span><span>${typeLabel}</span></div>`;
+  html += `<div class="detail-row"><span>検査時間</span><span>${durationLabel}</span></div>`;
+  html += `<div class="detail-row"><span>距離</span><span>${r.totalDistance}m（20m×${r.laps}周 + ${r.remainder}m）</span></div>`;
+  html += `<div class="detail-row"><span>血圧（前→後）</span><span>${r.pre.sbp??'-'}/${r.pre.dbp??'-'} → ${r.post.sbp??'-'}/${r.post.dbp??'-'}</span></div>`;
+  html += `<div class="detail-row"><span>心拍数（前→後）</span><span>${r.pre.hr??'-'} → ${r.post.hr??'-'}</span></div>`;
+  html += `<div class="detail-row"><span>SpO2（前→後）</span><span>${r.pre.spo2??'-'} → ${r.post.spo2??'-'}</span></div>`;
+  html += `<div class="detail-row"><span>検査後Borg</span><span>${borgLabel}</span></div>`;
+
+  if(r.borgLog && r.borgLog.length){
+    html += `<div class="detail-section">検査中のBorg推移</div>`;
+    r.borgLog.forEach(e => { html += `<div class="detail-row"><span>${e.at}経過</span><span>${e.value}</span></div>`; });
+  }
+  if(r.events && r.events.length){
+    html += `<div class="detail-section">観察項目</div>`;
+    r.events.forEach(e => { html += `<div class="detail-row"><span>${e.type}</span><span>${e.at}経過</span></div>`; });
+  }
+  if(r.recoveryLog && r.recoveryLog.length){
+    html += `<div class="detail-section">SpO2回復モニタリング推移</div>`;
+    r.recoveryLog.forEach(e => { html += `<div class="detail-row"><span>${e.at}経過</span><span>${e.spo2}%</span></div>`; });
+  }
+  if(r.memo){
+    html += `<div class="detail-section">メモ</div><div class="detail-row" style="display:block;">${r.memo}</div>`;
+  }
+
+  document.getElementById('record-overlay-body').innerHTML = html;
+  document.getElementById('record-overlay').classList.add('show');
+}
+document.getElementById('record-overlay-close').addEventListener('click', () => {
+  document.getElementById('record-overlay').classList.remove('show');
+});
+document.getElementById('record-overlay').addEventListener('click', (e) => {
+  if(e.target.id === 'record-overlay') document.getElementById('record-overlay').classList.remove('show');
+});
 
 // ===================== Service Worker 登録（オフライン対応） =====================
 if('serviceWorker' in navigator){

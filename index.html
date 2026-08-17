@@ -55,6 +55,7 @@
 
   /* --- 数値ホイールピッカー --- */
   .vitals-row{display:flex;gap:14px;margin-bottom:16px;}
+  .vitals-row-4{gap:8px;}
   .vitals-row:last-child{margin-bottom:0;}
   .wheel-field{flex:1;text-align:center;}
   .wheel-field label{text-align:center;}
@@ -291,6 +292,12 @@
   .borg-row .label{font-size:13px;color:var(--sub);}
 
   .result-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+  .diff-grid .result-row{font-size:12px;}
+  .detail-section{margin-top:12px;font-weight:700;font-size:13px;color:var(--sub);border-top:1px solid var(--line);padding-top:8px;}
+  .detail-row{display:flex;justify-content:space-between;padding:4px 0;font-size:14px;}
+  .history-row{cursor:pointer;}
+  .history-row:active{background:var(--accent-soft);}
   .result-row:last-child{border-bottom:none;}
   .result-row span:first-child{color:var(--sub);}
 
@@ -301,15 +308,15 @@
   .empty{text-align:center;color:var(--sub);padding:30px 0;font-size:14px;}
   /* --- iPad（幅700px以上）向けに拡大 --- */
   @media (min-width:700px){
-    .screen{padding:24px 32px 40px;}
-    h1{font-size:28px;}
+    .screen{padding:16px 24px 16px;}
+    h1{font-size:24px;}
     .sub{font-size:16px;}
-    .card{padding:18px;border-radius:18px;}
-    .card h2{font-size:17px;}
+    .card{padding:10px;border-radius:16px;}
+    .card h2{font-size:15px;}
     label{font-size:15px;}
-    input[type=number], textarea{font-size:20px;padding:16px;}
+    input[type=number], textarea{font-size:16px;padding:10px;}
     .choice-btn{font-size:19px;padding:16px 12px;}
-    .big-btn{font-size:22px;padding:18px;}
+    .big-btn{font-size:19px;padding:12px;}
     .instruction{font-size:16px;padding:16px;}
     .lap-count{font-size:44px;}
     .panel-title{font-size:15px;}
@@ -326,12 +333,17 @@
     .borg-vertical{gap:3px;}
     #borg-overlay-close{padding:10px;margin-top:6px !important;font-size:18px;}
     table{font-size:15px;}
-    .wheel-picker{height:150px;}
-    .wheel-item{height:44px;font-size:18px;}
-    .wheel-item.center{font-size:27px;}
-    .wheel-indicator{height:44px;}
-    .wheel-unit{font-size:13px;margin-top:2px;}
-    .vitals-row{margin-bottom:10px;}
+    .wheel-picker{height:80px;}
+    .wheel-item{height:26px;font-size:13px;}
+    .wheel-item.center{font-size:19px;}
+    .wheel-indicator{height:26px;}
+    .wheel-unit{font-size:12px;margin-top:1px;}
+    .vitals-row{margin-bottom:6px;}
+    .card{margin-bottom:6px;}
+    .card h2{margin-bottom:5px;}
+    .result-row{padding:5px 0;font-size:13px;}
+    textarea{min-height:30px;}
+    .row{margin-bottom:6px;}
   }
 
 </style>
@@ -361,7 +373,7 @@
 
   <div class="card">
     <h2>検査前バイタル</h2>
-    <div class="vitals-row">
+    <div class="vitals-row vitals-row-4">
       <div class="wheel-field">
         <label>収縮期血圧</label>
         <div class="wheel-box">
@@ -378,8 +390,6 @@
         </div>
         <span class="wheel-unit">mmHg</span>
       </div>
-    </div>
-    <div class="vitals-row">
       <div class="wheel-field">
         <label>心拍数</label>
         <div class="wheel-box">
@@ -461,7 +471,7 @@
 
   <div class="card">
     <h2>検査後バイタル</h2>
-    <div class="vitals-row">
+    <div class="vitals-row vitals-row-4">
       <div class="wheel-field">
         <label>収縮期血圧</label>
         <div class="wheel-box">
@@ -478,8 +488,6 @@
         </div>
         <span class="wheel-unit">mmHg</span>
       </div>
-    </div>
-    <div class="vitals-row">
       <div class="wheel-field">
         <label>心拍数</label>
         <div class="wheel-box">
@@ -501,18 +509,20 @@
 
   <div class="card">
     <h2>検査前後の変化</h2>
-    <div class="result-row"><span>収縮期血圧</span><span id="diff-sbp">-</span></div>
-    <div class="result-row"><span>拡張期血圧</span><span id="diff-dbp">-</span></div>
-    <div class="result-row"><span>心拍数</span><span id="diff-hr">-</span></div>
-    <div class="result-row"><span>SpO2</span><span id="diff-spo2">-</span></div>
+    <div class="diff-grid">
+      <div class="result-row"><span>収縮期血圧</span><span id="diff-sbp">-</span></div>
+      <div class="result-row"><span>拡張期血圧</span><span id="diff-dbp">-</span></div>
+      <div class="result-row"><span>心拍数</span><span id="diff-hr">-</span></div>
+      <div class="result-row"><span>SpO2</span><span id="diff-spo2">-</span></div>
+    </div>
   </div>
 
   <div class="borg-btn-row" id="post-borg-buttons"></div>
 
   <div class="card">
     <h2>SpO2回復モニタリング（任意・最大10分）</h2>
-    <div class="result-row"><span>経過時間</span><span id="recovery-timer" class="timer" style="font-size:28px;">00:00</span></div>
-    <div class="wheel-field" style="max-width:180px;margin:0 auto 12px;">
+    <div class="result-row"><span>経過時間</span><span id="recovery-timer" class="timer" style="font-size:20px;">00:00</span></div>
+    <div class="wheel-field" style="max-width:160px;margin:0 auto 6px;">
       <label>SpO2</label>
       <div class="wheel-box">
         <div class="wheel-picker" id="wheel-recovery-spo2"></div>
@@ -551,6 +561,15 @@
     <div class="borg-overlay-title" id="borg-overlay-title">修正Borgスケール</div>
     <div class="borg-vertical" id="borg-vertical-list"></div>
     <button class="big-btn secondary" id="borg-overlay-close" style="margin-top:12px;">閉じる</button>
+  </div>
+</div>
+
+<!-- ============ 記録詳細オーバーレイ ============ -->
+<div id="record-overlay" class="borg-overlay">
+  <div class="borg-overlay-inner" style="text-align:left;">
+    <div class="borg-overlay-title" id="record-overlay-title">記録の詳細</div>
+    <div id="record-overlay-body"></div>
+    <button class="big-btn secondary" id="record-overlay-close" style="margin-top:12px;">閉じる</button>
   </div>
 </div>
 
