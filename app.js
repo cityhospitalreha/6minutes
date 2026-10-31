@@ -251,25 +251,6 @@ function buildBorgButtons(containerId, titlePrefix, valuesObj, isLive){
   });
 }
 
-// 1分経過ごとに、その時点のBorg項目を自動で順番に聞く（呼吸リハは2項目を連続で）
-function autoPromptBorg(){
-  const tracks = borgTracks();
-  let idx = 0;
-  function askNext(){
-    if(idx >= tracks.length){ closeBorgOverlay(); return; }
-    const track = tracks[idx];
-    idx++;
-    openBorgOverlay(track.label, track.scale, v => {
-      state.liveBorgValues[track.key] = v;
-      const btn = state.liveBorgButtonEls && state.liveBorgButtonEls[track.key];
-      if(btn) btn.querySelector('.borg-open-value').textContent = v;
-      recordBorgLog(track.label, v);
-      askNext();
-    });
-  }
-  askNext();
-}
-
 // ===================== 設定画面：モード/種別の選択 =====================
 document.querySelectorAll('.choice-btn[data-group="mode"]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -345,7 +326,6 @@ function updateProgress(){
     fillEl.classList.remove('flash'); void fillEl.offsetWidth; fillEl.classList.add('flash');
     const timerEl = document.getElementById('timer-display');
     timerEl.classList.remove('pulse'); void timerEl.offsetWidth; timerEl.classList.add('pulse');
-    autoPromptBorg();
   }
 }
 
@@ -579,6 +559,8 @@ function goToPostScreen(){
   } else {
     historyCard.style.display = 'none';
   }
+  // 検査終了と同時にSpO2回復タイマーを自動スタート
+  startRecoveryTimer();
 }
 
 function updatePostDistance(){

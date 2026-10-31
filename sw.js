@@ -1,4 +1,4 @@
-const CACHE_NAME = 'walk-test-v2';
+const CACHE_NAME = 'walk-test-v3';
 const ASSETS = [
   './index.html',
   './app.js',

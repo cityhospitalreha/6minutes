@@ -489,7 +489,6 @@
 <!-- ============ 検査後入力画面 ============ -->
 <div id="screen-post" class="screen">
   <h1>検査後の記録</h1>
-  <p class="sub">終了時の状態を入力してください</p>
 
   <div class="card">
     <h2>周回・距離の確認</h2>
@@ -557,7 +556,7 @@
   <div class="borg-btn-row" id="post-borg-buttons"></div>
 
   <div class="card">
-    <h2>SpO2回復モニタリング（任意・最大10分）</h2>
+    <h2>SpO2回復モニタリング（自動開始・最大10分）</h2>
     <div class="result-row"><span>経過時間</span><span id="recovery-timer" class="timer" style="font-size:20px;">00:00</span></div>
     <div class="wheel-field" style="max-width:160px;margin:0 auto 6px;">
       <label>SpO2</label>
@@ -570,8 +569,8 @@
     <div class="row" style="margin-bottom:0;">
       <button class="big-btn" id="recovery-start-btn">計測開始</button>
       <button class="big-btn secondary" id="recovery-record-btn" style="display:none;">この時点を記録</button>
+      <button class="big-btn danger" id="recovery-stop-btn" style="display:none;">計測終了</button>
     </div>
-    <button class="big-btn danger" id="recovery-stop-btn" style="display:none;margin-top:8px;">計測終了</button>
     <div id="recovery-log" style="margin-top:10px;"></div>
   </div>
 
